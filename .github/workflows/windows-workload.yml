@@ -1,0 +1,41 @@
+name: Windows workload
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/windows-workload.yml"
+      - "scripts/**"
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runner specs
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, OSArchitecture
+          "runner=$env:RUNNER_OS arch=$env:RUNNER_ARCH image=$env:ImageOS"
+          Get-CimInstance Win32_ComputerSystem | Format-List NumberOfLogicalProcessors, TotalPhysicalMemory
+          Get-PSDrive C, D -ErrorAction SilentlyContinue | Format-Table Name, Used, Free
+          ./scripts/proof.ps1 | Tee-Object proof.log
+      - name: Desktop screenshot
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(5, 5)
+          Start-Sleep -Seconds 2
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+          $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+          $gfx.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          $bmp.Save("$PWD\desktop.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          "screenshot=$($bounds.Width)x$($bounds.Height)"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-workload-output
+          path: |
+            proof.log
+            desktop.png
