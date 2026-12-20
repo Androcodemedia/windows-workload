@@ -42,6 +42,17 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r stickman-studio/requirements.txt
           python stickman-studio/main.py --version
+      - name: Install FFmpeg portable
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
+          "ffmpeg_zip_bytes=$((Get-Item ffmpeg.zip).Length)"
+          7z x ffmpeg.zip -offmpeg-dist -y | Out-Null
+          $bin = (Get-ChildItem ffmpeg-dist -Directory | Select-Object -First 1).FullName + "\bin"
+          "ffmpeg_bin=$bin"
+          Add-Content $env:GITHUB_PATH $bin
+          & "$bin\ffmpeg.exe" -version | Select-Object -First 1
       - name: Render one short video headlessly
         shell: pwsh
         timeout-minutes: 25
