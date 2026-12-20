@@ -1,5 +1,3 @@
-$Host.UI.RawUI.WindowTitle = 'GitHub Actions - windows-latest'
-Clear-Host
 $os = Get-CimInstance Win32_OperatingSystem
 $cs = Get-CimInstance Win32_ComputerSystem
 $i = ' ' * 56
