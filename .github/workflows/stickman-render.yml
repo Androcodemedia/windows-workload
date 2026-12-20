@@ -1,0 +1,53 @@
+name: Stickman Studio render test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/stickman-render.yml"
+      - "scripts/stickman-render.ps1"
+      - "scripts/stickman-render-queue.json"
+jobs:
+  stickman-render:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runner specs
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, OSArchitecture
+          Get-CimInstance Win32_ComputerSystem | Format-List NumberOfLogicalProcessors, TotalPhysicalMemory
+          ffmpeg -version | Select-Object -First 1
+      - name: Clone Stickman-Studio at pinned commit
+        shell: pwsh
+        run: |
+          git clone https://github.com/atharv01h/Stickman-Studio.git stickman-studio
+          git -C stickman-studio checkout b08562f3ca1fd6679aa621d6848c09a82a3b6766
+          git -C stickman-studio log -1 --format="commit=%H date=%ci subject=%s"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache models
+        uses: actions/cache@v4
+        with:
+          path: stickman-models
+          key: stickman-models-kokoro-int8-semantic-v1
+      - name: Install render dependencies
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r stickman-studio/requirements.txt
+          python stickman-studio/main.py --version
+      - name: Render one short video headlessly
+        shell: pwsh
+        timeout-minutes: 25
+        run: ./scripts/stickman-render.ps1
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stickman-render-output
+          path: render-artifact/
+          if-no-files-found: warn
