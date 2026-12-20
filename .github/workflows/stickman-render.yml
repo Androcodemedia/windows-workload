@@ -18,7 +18,9 @@ jobs:
         run: |
           Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, OSArchitecture
           Get-CimInstance Win32_ComputerSystem | Format-List NumberOfLogicalProcessors, TotalPhysicalMemory
-          ffmpeg -version | Select-Object -First 1
+          $ff = Get-Command ffmpeg -ErrorAction SilentlyContinue
+          if ($ff) { "ffmpeg=$($ff.Source)"; & ffmpeg -version 2>&1 | Select-Object -First 1 } else { "ffmpeg not on PATH" }
+          exit 0
       - name: Clone Stickman-Studio at pinned commit
         shell: pwsh
         run: |
