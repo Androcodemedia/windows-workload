@@ -1,0 +1,49 @@
+name: See-through CPU test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/see-through-cpu.yml"
+jobs:
+  see-through-cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Runner specs
+        run: |
+          nproc; free -h; df -h /; python3 --version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Clone See-through (pinned)
+        run: |
+          git clone --filter=blob:none https://github.com/shitagaki-lab/see-through.git st
+          cd st && git checkout fc4440db7c076518e313f378e28b1504e9886a95 && git rev-parse HEAD
+          ln -sf common/assets assets
+      - name: Install CPU dependencies (trimmed)
+        run: |
+          pip install --quiet torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "numpy==2.2.6" "pillow==12.1.1" opencv-python-headless matplotlib pyyaml tqdm einops safetensors accelerate transformers diffusers huggingface-hub "psd-tools[composite]" kornia omegaconf timm pycocotools requests packaging
+          pip install --quiet -e st/common
+          df -h /; free -h
+      - name: Patch hardcoded CUDA to CPU float32
+        run: |
+          cd st
+          grep -rl "device='cuda'" common inference | xargs sed -i "s/device='cuda'/device='cpu'/g; s/dtype=torch.bfloat16/dtype=torch.float32/g"
+          grep -rn "cuda" common/utils/inference_utils.py || echo "no cuda refs left in inference_utils"
+      - name: Run See-through on bundled test image (small, few steps)
+        run: |
+          cd st
+          timeout 4200 python inference/scripts/inference_psd.py --srcp assets/test_image.png --save_to_psd --resolution 512 --resolution_depth 384 --inference_steps 5 --inference_steps_depth 5 2>&1 | tee ../see-through.log
+          echo "exit=$?"
+          find workspace -type f | head -50; du -sh workspace 2>/dev/null
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: see-through-cpu-result
+          path: |
+            see-through.log
+            st/workspace/**
+          if-no-files-found: warn
