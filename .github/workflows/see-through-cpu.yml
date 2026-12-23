@@ -21,12 +21,16 @@ jobs:
           git clone --filter=blob:none https://github.com/shitagaki-lab/see-through.git st
           cd st && git checkout fc4440db7c076518e313f378e28b1504e9886a95 && git rev-parse HEAD
           ln -sf common/assets assets
+      - uses: astral-sh/setup-uv@v6
       - name: Install CPU dependencies (trimmed)
         run: |
-          pip install --quiet torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet "numpy==2.2.6" "pillow==12.1.1" opencv-python-headless matplotlib pyyaml tqdm einops safetensors accelerate transformers diffusers huggingface-hub "psd-tools[composite]" kornia omegaconf timm pycocotools requests packaging
-          pip install --quiet -e st/common
+          set -o pipefail
+          {
+          uv pip install --system --no-cache torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --system --no-cache "numpy==2.2.6" "pillow==12.1.1" opencv-python-headless matplotlib pyyaml tqdm einops safetensors accelerate transformers diffusers huggingface-hub "psd-tools[composite]" kornia omegaconf timm pycocotools requests packaging
+          uv pip install --system --no-cache -e st/common
           df -h /; free -h
+          } 2>&1 | tee install.log
       - name: Patch hardcoded CUDA to CPU float32
         run: |
           cd st
@@ -44,6 +48,7 @@ jobs:
         with:
           name: see-through-cpu-result
           path: |
+            *.log
             see-through.log
             st/workspace/**
           if-no-files-found: warn
