@@ -22,12 +22,14 @@
           modules = [
             "${pkgsSrc}/nixos/modules/virtualisation/lxc-container.nix"
             "${pkgsSrc}/nixos/modules/profiles/minimal.nix"
-            ({ pkgs, ... }: {
+            ({ pkgs, lib, ... }: {
               boot.isContainer = true;
               networking.hostName = "nixos-droidspaces";
               networking.useDHCP = true;
 
-              users.users.root.initialPassword = "root";
+              # Root password is "root"; change it after first boot.
+              users.users.root.initialHashedPassword = lib.mkForce
+                "$6$droidspaces$7kToCJ7z7FheJMLRQ6f4a/DJggFrUrIPAmVdDUdyXZKms01g4fGcJyPU2AOUBg/wxVsyVyqhz8G2auCq1FEJ40";
               services.openssh = {
                 enable = true;
                 settings.PermitRootLogin = "yes";
