@@ -32,7 +32,9 @@ jobs:
           nix build "./nixos-droidspaces#packages.aarch64-linux.${{ inputs.variant }}" \
             --out-link result-tarball --print-build-logs
           mkdir -p out
-          if [ -d result-tarball ]; then
+          if [ -d result-tarball/tarball ]; then
+            cp -L result-tarball/tarball/* out/
+          elif [ -d result-tarball ]; then
             cp -L result-tarball/* out/
           else
             cp -L result-tarball out/
