@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     steps:
+      - uses: actions/checkout@v4
+
       - name: Install Nix
         uses: cachix/install-nix-action@v31
         with:
@@ -27,7 +29,7 @@ jobs:
       - name: Build tarball
         run: |
           set -euxo pipefail
-          nix build "github:ravindu644/Droidspaces-OSS#nixosDroidspacesTarballs.aarch64-linux.${{ inputs.variant }}" \
+          nix build "./nixos-droidspaces#packages.aarch64-linux.${{ inputs.variant }}" \
             --out-link result-tarball --print-build-logs
           mkdir -p out
           if [ -d result-tarball ]; then
