@@ -32,8 +32,13 @@ CLANG_TRIPLE=aarch64-linux-gnu-"
 
 echo "== defconfig =="
 make $MAKE_ARGS surya_defconfig
-echo "== build Image.gz + dtbs =="
-time make $MAKE_ARGS -j"$(nproc)" Image.gz dtbs
+scripts/config --file out/.config --disable DEBUG_INFO
+make $MAKE_ARGS olddefconfig
+echo "== build Image.gz =="
+time make $MAKE_ARGS -j"$(nproc)" Image.gz > ../build.log 2>&1 || { grep -iE "error:|fatal|undefined" ../build.log | grep -v "Broken pipe" | head -40; tail -40 ../build.log; exit 1; }
+tail -5 ../build.log
+echo "== build dtbs =="
+make $MAKE_ARGS -j"$(nproc)" dtbs > ../dtbs.log 2>&1 || { echo "dtbs gagal:"; grep -iE "error|fatal" ../dtbs.log | head -20; tail -20 ../dtbs.log; }
 
 echo "== hasil =="
 ls -la out/arch/arm64/boot/
