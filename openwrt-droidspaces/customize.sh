@@ -12,6 +12,7 @@ try_install() {
     log "OK   $label ($*)"
   else
     log "MISS $label ($*)"
+    tail -4 /tmp/opkg-custom.log | sed 's/^/     opkg: /' >> "$REPORT"
   fi
 }
 
@@ -32,6 +33,12 @@ fi
 
 # --- WireGuard ---
 try_install "wireguard" wireguard-tools luci-proto-wireguard
+
+# --- Big optional tools early (before third-party feeds) ---
+try_install "tailscale" tailscale
+try_install "adguardhome" adguardhome
+try_install "samba4" samba4-server luci-app-samba4
+try_install "yq (nikki dep)" yq
 
 # --- Vantage theme + dashboard (official signed 24.10 feed) ---
 key=/tmp/vantage-24.10.usign.pub
@@ -140,6 +147,7 @@ for svc in uhttpd adguardhome aria2 samba4 tailscale sysntpd; do
   /etc/init.d/$svc enable 2>/dev/null || true
 done
 
+cp /tmp/opkg-custom.log /etc/droidspaces-opkg.log 2>/dev/null || true
 opkg list-installed > /etc/droidspaces-packages.txt
 log "--- core check ---"
 fail=0
