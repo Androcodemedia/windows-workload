@@ -37,6 +37,14 @@ try_install "wireguard" wireguard-tools luci-proto-wireguard
 # --- Big optional tools early (before third-party feeds) ---
 try_install "tailscale" tailscale
 try_install "adguardhome" adguardhome
+if ! opkg list-installed | grep -q '^adguardhome '; then
+  # 24.10.7 feed file download fails; fall back to official rolling 24.10 feed ipk
+  if wget -qO /tmp/adguardhome.ipk https://downloads.openwrt.org/releases/packages-24.10/aarch64_generic/packages/adguardhome_0.107.57-r1_aarch64_generic.ipk; then
+    try_install "adguardhome (ipk feed packages-24.10)" /tmp/adguardhome.ipk
+  else
+    log "MISS adguardhome (ipk fallback download failed)"
+  fi
+fi
 try_install "samba4" samba4-server luci-app-samba4
 try_install "yq (nikki dep)" yq
 
