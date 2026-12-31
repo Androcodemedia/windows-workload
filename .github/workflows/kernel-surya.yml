@@ -1,0 +1,17 @@
+name: kernel-surya
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build kernel surya
+        run: bash kernel-surya/build.sh
+      - name: Unggah artefak
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-surya
+          path: work/artifact/
+          if-no-files-found: error
