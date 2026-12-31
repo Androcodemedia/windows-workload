@@ -1,0 +1,70 @@
+name: Build OpenWrt Droidspaces tarball (custom)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - name: Show environment
+        run: |
+          uname -a
+          docker --version
+          docker buildx version
+
+      - name: Fetch upstream Droidspaces OpenWrt template and add gateway packages
+        run: |
+          set -eux
+          mkdir -p build out
+          curl -fsSL -o build/Dockerfile.upstream \
+            https://raw.githubusercontent.com/Droidspaces/Droidspaces-rootfs-builder/main/templates/aarch64/OpenWrt-24.10-Minimal.Dockerfile
+          grep -n "OPENWRT_VERSION" build/Dockerfile.upstream | head -3
+          python3 - <<'PYEOF'
+          src = open('build/Dockerfile.upstream').read()
+          marker = "# Trim opkg lists"
+          assert marker in src, "upstream marker not found"
+          extra = '''
+          # --- Custom gateway packages (added by this workflow) ---
+          opkg install luci-ssl wireguard-tools luci-proto-wireguard || opkg install luci wireguard-tools luci-proto-wireguard
+          if opkg install adguardhome; then echo "adguardhome: installed" > /etc/droidspaces-adguardhome.txt; else echo "adguardhome: NOT available for this target" > /etc/droidspaces-adguardhome.txt; fi
+          /etc/init.d/uhttpd enable 2>/dev/null || true
+          /etc/init.d/adguardhome enable 2>/dev/null || true
+          opkg list-installed > /etc/droidspaces-packages.txt
+          grep -E "^(luci|wireguard|adguardhome|uhttpd)" /etc/droidspaces-packages.txt || true
+
+          '''
+          out = src.replace(marker, extra + marker, 1)
+          out = out.replace('OpenWrt 24.10 - Minimal (iptables-legacy)',
+                            'OpenWrt 24.10 - Gateway custom (LuCI + WireGuard + AdGuard Home)')
+          open('build/Dockerfile', 'w').write(out)
+          print("patched Dockerfile written")
+          PYEOF
+          grep -n "Custom gateway" build/Dockerfile
+
+      - name: Build rootfs image
+        run: |
+          set -eux
+          docker buildx build --load -t openwrt-droidspaces-custom:latest build
+          docker image inspect openwrt-droidspaces-custom:latest --format '{{.Size}} bytes'
+
+      - name: Export rootfs tarball
+        run: |
+          set -eux
+          cid=$(docker create openwrt-droidspaces-custom:latest /bin/true)
+          docker export "$cid" | xz -T0 -6 > out/openwrt-24.10-droidspaces-gateway-aarch64.tar.xz
+          docker rm "$cid"
+          ls -lh out/
+          test -s out/openwrt-24.10-droidspaces-gateway-aarch64.tar.xz
+          tar -tJf out/openwrt-24.10-droidspaces-gateway-aarch64.tar.xz | head -20
+          tar -xJOf out/openwrt-24.10-droidspaces-gateway-aarch64.tar.xz etc/openwrt_release
+          tar -xJOf out/openwrt-24.10-droidspaces-gateway-aarch64.tar.xz etc/droidspaces-adguardhome.txt
+          tar -xJOf out/openwrt-24.10-droidspaces-gateway-aarch64.tar.xz etc/droidspaces-packages.txt | grep -E "^(luci|wireguard|adguardhome|uhttpd)" || true
+          cd out && sha256sum openwrt-24.10-droidspaces-gateway-aarch64.tar.xz > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-droidspaces-gateway-aarch64
+          path: out/
