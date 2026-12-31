@@ -83,6 +83,12 @@ if [ "$casa_ok" = 1 ] && [ -d "$TMP/build/sysroot" ]; then
   fi
   [ -f /etc/casaos/start.d/register-ui-events.sh ] && \
     chmod +x /etc/casaos/start.d/register-ui-events.sh
+  # setup-gateway.sh gagal di build (systemd belum jalan) sebelum mengisi port;
+  # isi port bawaan CasaOS sendiri
+  if [ -f /etc/casaos/gateway.ini ]; then
+    sed -i 's/^port=.*/port=80/' /etc/casaos/gateway.ini
+    grep -q '^port=80' /etc/casaos/gateway.ini || echo 'port=80' >> /etc/casaos/gateway.ini
+  fi
   curl -fsSL -o /usr/bin/casaos-uninstall https://get.casaos.io/uninstall.sh \
     && chmod +x /usr/bin/casaos-uninstall || log "MISS casaos-uninstall"
   # devmon untuk udevil (seperti installer resmi)
