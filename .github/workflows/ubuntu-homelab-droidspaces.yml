@@ -1,0 +1,73 @@
+name: Build Ubuntu homelab Droidspaces tarball (custom)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show environment
+        run: |
+          uname -a
+          docker --version
+          docker buildx version
+
+      - name: Fetch upstream Droidspaces Ubuntu 22.04 template and patch in homelab packages
+        run: |
+          set -eux
+          mkdir -p out
+          git clone --depth 1 https://github.com/Droidspaces/Droidspaces-rootfs-builder.git builder
+          ls builder/templates/aarch64/
+          test -f builder/templates/aarch64/Ubuntu-22.04-Minimal.Dockerfile
+          test -d builder/templates/aarch64/scripts
+          cp ubuntu-homelab-droidspaces/customize.sh builder/templates/aarch64/customize.sh
+          python3 - <<'PYEOF'
+          p = 'builder/templates/aarch64/Ubuntu-22.04-Minimal.Dockerfile'
+          src = open(p).read()
+          marker = "# Copy binfmt scripts"
+          assert marker in src, "upstream marker not found"
+          extra = ("COPY customize.sh /tmp/customize.sh\n"
+                   "RUN bash /tmp/customize.sh\n\n")
+          src = src.replace(marker, extra + marker, 1)
+          src = src.replace('Ubuntu 22.04.5 LTS - Minimal',
+                            'Ubuntu Server 22.04 LTS - Homelab (CasaOS + Cockpit)')
+          src = src.replace('Minimal Ubuntu 22.04 rootfs with basic packages..',
+                            'Ubuntu 22.04 homelab rootfs with CasaOS, Cockpit, Docker and Podman.')
+          open(p, 'w').write(src)
+          print("patched Dockerfile written")
+          PYEOF
+          grep -n "customize.sh" builder/templates/aarch64/Ubuntu-22.04-Minimal.Dockerfile
+
+      - name: Build rootfs image
+        run: |
+          set -eux
+          docker buildx build --load \
+            -f builder/templates/aarch64/Ubuntu-22.04-Minimal.Dockerfile \
+            -t ubuntu-homelab-droidspaces:latest builder/templates/aarch64
+          docker image inspect ubuntu-homelab-droidspaces:latest --format '{{.Size}} bytes'
+
+      - name: Export rootfs tarball
+        run: |
+          set -eux
+          cid=$(docker create ubuntu-homelab-droidspaces:latest /bin/true)
+          docker export "$cid" | xz -T0 -6 > out/ubuntu-22.04-homelab-droidspaces-aarch64.tar.xz
+          docker rm "$cid"
+          ls -lh out/
+          test -s out/ubuntu-22.04-homelab-droidspaces-aarch64.tar.xz
+          tar -tJf out/ubuntu-22.04-homelab-droidspaces-aarch64.tar.xz | head -20
+          tar -xJOf out/ubuntu-22.04-homelab-droidspaces-aarch64.tar.xz etc/os-release
+          tar -xJOf out/ubuntu-22.04-homelab-droidspaces-aarch64.tar.xz etc/droidspaces-homelab-report.txt
+          tar -xJOf out/ubuntu-22.04-homelab-droidspaces-aarch64.tar.xz etc/droidspaces-packages.txt | grep -E "^(cockpit|docker|podman|systemd|openssh-server|rclone|samba) " || true
+          tar -tJf out/ubuntu-22.04-homelab-droidspaces-aarch64.tar.xz | grep -E "usr/bin/casaos$|etc/casaos/gateway.ini|systemd/system/casaos" || echo "MISS casaos files in tar"
+          cd out && sha256sum ubuntu-22.04-homelab-droidspaces-aarch64.tar.xz > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-homelab-droidspaces-aarch64
+          path: out/
