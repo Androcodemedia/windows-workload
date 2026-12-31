@@ -23,9 +23,9 @@ jobs:
           mkdir -p out
           git clone --depth 1 https://github.com/Droidspaces/Droidspaces-rootfs-builder.git builder
           ls builder/templates/aarch64/
+          find builder -maxdepth 3 -type d | head -30
           test -f builder/templates/aarch64/Ubuntu-22.04-Minimal.Dockerfile
-          test -d builder/templates/aarch64/scripts
-          cp ubuntu-homelab-droidspaces/customize.sh builder/templates/aarch64/customize.sh
+          cp ubuntu-homelab-droidspaces/customize.sh builder/customize.sh
           python3 - <<'PYEOF'
           p = 'builder/templates/aarch64/Ubuntu-22.04-Minimal.Dockerfile'
           src = open(p).read()
@@ -48,7 +48,7 @@ jobs:
           set -eux
           docker buildx build --load \
             -f builder/templates/aarch64/Ubuntu-22.04-Minimal.Dockerfile \
-            -t ubuntu-homelab-droidspaces:latest builder/templates/aarch64
+            -t ubuntu-homelab-droidspaces:latest builder
           docker image inspect ubuntu-homelab-droidspaces:latest --format '{{.Size}} bytes'
 
       - name: Export rootfs tarball
